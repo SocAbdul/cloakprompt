@@ -1,0 +1,9 @@
+{
+  "name": "CloakPrompt — Local AI Privacy Vault",
+  "short_name": "CloakPrompt",
+  "description": "Scrub secrets & PII before pasting into AI. Restore real values in 1 click. 100% client-side.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#10b981"
+}

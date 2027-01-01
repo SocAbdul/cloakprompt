@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self';" />
+  <title>CloakPrompt — Scrub secrets &amp; PII before pasting into AI, restore in 1 click</title>
+  <meta name="description" content="100% local, zero-upload browser tool that masks API keys, database URLs, and PII into consistent placeholders before pasting into ChatGPT, Claude, or Grok — and restores the real values when the AI replies." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0e14'/%3E%3Cpath d='M16 4L6 8.5v7c0 6.2 4.3 11.9 10 13.5 5.7-1.6 10-7.3 10-13.5v-7L16 4z' fill='none' stroke='%2310b981' stroke-width='2.2'/%3E%3Cpath d='M11.5 16l3 3 6-6.5' fill='none' stroke='%2310b981' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="currentColor" fill-opacity="0.12" />
+          <path d="M16 5L7 9v6.5c0 5.6 3.9 10.7 9 12.2 5.1-1.5 9-6.6 9-12.2V9l-9-4z" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M12 16l2.8 2.8L20.5 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">CloakPrompt</span>
+          <span class="brand-tag">Local AI Privacy Vault</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Workspace mode">
+        <button id="tab-scrub" class="mode-tab active" role="tab" aria-selected="true" aria-controls="panel-scrub">
+          <span class="step-num">1</span> Scrub Prompt
+        </button>
+        <button id="tab-restore" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-restore">
+          <span class="step-num">2</span> Restore AI Reply
+          <span id="vault-count-pill" class="count-pill">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="privacy-badge" title="Content-Security-Policy connect-src 'none' enforces zero outbound network requests">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          0 bytes sent · CSP locked
+        </span>
+        <button id="theme-toggle" class="icon-btn" title="Toggle light/dark theme" aria-label="Toggle light or dark theme">
+          <span id="theme-icon" aria-hidden="true">☀</span>
+        </button>
+        <a class="gh-link" href="https://github.com/SocAbdul/cloakprompt" target="_blank" rel="noopener noreferrer" aria-label="View source on GitHub">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-bar">
+      <div class="hero-copy">
+        <h1>Paste logs, .env files, CSVs, or emails into AI without leaking secrets.</h1>
+        <p>Replaces API keys, credentials, and PII with consistent tokens like <code>[API_KEY_1]</code> and <code>[EMAIL_1]</code> — then restores the real values locally when the AI replies.</p>
+      </div>
+      <div class="samples-bar" aria-label="Try a sample">
+        <span class="samples-label">Try instant sample:</span>
+        <div id="sample-buttons" class="sample-pills"></div>
+        <label class="file-upload-btn" for="file-input">
+          <span>↑ Open file</span>
+          <input id="file-input" type="file" accept=".txt,.log,.env,.json,.csv,.sql,.md,.yaml,.yml,.xml,.conf,.ini,.py,.js,.ts" hidden />
+        </label>
+      </div>
+    </section>
+
+    <section class="controls-bar" aria-label="Detection filters and custom terms">
+      <div class="category-group" id="category-toggles"></div>
+      <form id="custom-term-form" class="custom-term-form" autocomplete="off">
+        <input id="custom-term-input" type="text" placeholder="Add custom word (e.g. Acme Corp)..." aria-label="Custom word or regex to mask" />
+        <input id="custom-token-input" type="text" placeholder="TAG (ORG)" maxlength="16" aria-label="Placeholder tag name" />
+        <label class="regex-toggle" title="Treat input as regular expression">
+          <input id="custom-regex-check" type="checkbox" />
+          <span>.*</span>
+        </label>
+        <button type="submit" class="btn btn-secondary btn-sm">+ Mask</button>
+      </form>
+      <div id="custom-terms-chips" class="custom-chips"></div>
+    </section>
+
+    <!-- SCRUB PANEL -->
+    <section id="panel-scrub" class="workspace-panel active" role="tabpanel" aria-labelledby="tab-scrub">
+      <div class="split-grid">
+        <div class="pane" id="input-drop-zone">
+          <div class="pane-header">
+            <div class="pane-title">
+              <h2>Original Text</h2>
+              <span id="input-meta" class="meta-text">0 chars · 0 lines</span>
+            </div>
+            <div class="pane-actions">
+              <button id="btn-clear-input" class="btn btn-ghost btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="editor-wrap">
+            <textarea
+              id="raw-input"
+              class="code-editor"
+              spellcheck="false"
+              placeholder="Paste stack traces, .env files, JSON payloads, SQL queries, CSV exports, or client emails here — or drop a file...&#10;&#10;Everything stays in this browser tab. Nothing is ever uploaded."
+              aria-label="Original sensitive text"
+            ></textarea>
+            <div class="drop-overlay" aria-hidden="true">Drop file to scrub locally</div>
+          </div>
+        </div>
+
+        <div class="pane pane-output">
+          <div class="pane-header">
+            <div class="pane-title">
+              <h2>Safe for AI</h2>
+              <span id="scrub-stats" class="meta-text stat-ok">Ready</span>
+            </div>
+            <div class="pane-actions">
+              <button id="btn-download-scrubbed" class="btn btn-ghost btn-sm" type="button" title="Download scrubbed text">↓ .txt</button>
+              <button id="btn-copy-scrubbed" class="btn btn-primary btn-sm" type="button" title="Copy scrubbed prompt (Ctrl/Cmd+Shift+C)">Copy Safe Prompt</button>
+            </div>
+          </div>
+          <div id="scrubbed-preview" class="preview-box" tabindex="0" aria-label="Scrubbed output preview">
+            <div class="empty-state">Your scrubbed prompt will appear here with color-coded placeholders.</div>
+          </div>
+          <div class="pane-footer">
+            <span class="hint-text">Tip: Press <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> to copy safe prompt</span>
+            <button id="btn-go-restore" class="btn btn-secondary btn-sm" type="button">Paste AI Reply to Restore →</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="vault-section" aria-label="Local token vault">
+        <div class="vault-header">
+          <div class="vault-title-group">
+            <h3>Local Token Vault <span id="vault-summary" class="meta-text">(0 mapped values)</span></h3>
+            <p class="vault-sub">Consistent mapping stays in memory only. Click any item to whitelist a false positive.</p>
+          </div>
+          <div class="vault-actions">
+            <button id="btn-toggle-reveal" class="btn btn-ghost btn-sm" type="button">Reveal originals</button>
+            <button id="btn-export-vault" class="btn btn-ghost btn-sm" type="button">Export JSON</button>
+            <label class="btn btn-ghost btn-sm" for="vault-import-input">
+              Import JSON
+              <input id="vault-import-input" type="file" accept=".json" hidden />
+            </label>
+            <button id="btn-reset-vault" class="btn btn-ghost btn-sm btn-danger-text" type="button">Reset Vault</button>
+          </div>
+        </div>
+        <div id="vault-list" class="vault-list">
+          <div class="vault-empty">No sensitive values detected yet. Load a sample above or paste your text to start.</div>
+        </div>
+      </section>
+    </section>
+
+    <!-- RESTORE PANEL -->
+    <section id="panel-restore" class="workspace-panel" role="tabpanel" aria-labelledby="tab-restore" hidden>
+      <div class="split-grid">
+        <div class="pane">
+          <div class="pane-header">
+            <div class="pane-title">
+              <h2>AI Reply (with placeholders)</h2>
+              <span id="restore-input-meta" class="meta-text">Paste ChatGPT / Claude / Grok reply</span>
+            </div>
+            <div class="pane-actions">
+              <button id="btn-load-sample-reply" class="btn btn-secondary btn-sm" type="button" hidden>Load Sample AI Reply</button>
+              <button id="btn-clear-restore" class="btn btn-ghost btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="editor-wrap">
+            <textarea
+              id="ai-reply-input"
+              class="code-editor"
+              spellcheck="false"
+              placeholder="Paste the AI's response containing tokens like [EMAIL_1], [DB_URL_1], or [OPENAI_KEY_1]...&#10;&#10;CloakPrompt will instantly restore every real value locally using your session vault."
+              aria-label="AI reply containing placeholders"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="pane pane-output">
+          <div class="pane-header">
+            <div class="pane-title">
+              <h2>Restored Output</h2>
+              <span id="restore-stats" class="meta-text stat-ok">0 values restored</span>
+            </div>
+            <div class="pane-actions">
+              <button id="btn-download-restored" class="btn btn-ghost btn-sm" type="button">↓ .txt</button>
+              <button id="btn-copy-restored" class="btn btn-primary btn-sm" type="button">Copy Restored</button>
+            </div>
+          </div>
+          <div id="restored-preview" class="preview-box" tabindex="0" aria-label="Restored output preview">
+            <div class="empty-state">Restored text with highlighted original values will appear here.</div>
+          </div>
+          <div class="pane-footer">
+            <span class="hint-text">Green highlights show values re-hydrated from your local vault</span>
+            <button id="btn-back-scrub" class="btn btn-ghost btn-sm" type="button">← Back to Scrub</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span><strong>CloakPrompt</strong> · 100% client-side, zero telemetry, zero dependencies · Enforced via <code>CSP connect-src 'none'</code></span>
+      <span>MIT License · Built by <a href="https://socabdul.github.io/" target="_blank" rel="noopener noreferrer">Abdullah Fasih</a></span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
