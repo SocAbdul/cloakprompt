@@ -1,0 +1,24 @@
+name: Decode and commit binary docs assets
+on:
+  push:
+    paths:
+      - ".tmp-assets/**"
+permissions:
+  contents: write
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode assets and clean up temp files
+        run: |
+          mkdir -p docs
+          base64 -d .tmp-assets/demo.gif.b64 > docs/demo.gif
+          base64 -d .tmp-assets/og-image.png.b64 > docs/og-image.png
+          rm -rf .tmp-assets .github/workflows/decode-assets.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/demo.gif docs/og-image.png
+          git add -u .tmp-assets .github/workflows/decode-assets.yml
+          git commit -m "Add animated demo GIF and Open Graph social preview image"
+          git push

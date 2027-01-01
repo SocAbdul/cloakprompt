@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a bug, UI glitch, or false positive in CloakPrompt
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly. Never paste real API keys, passwords, or customer PII here — use fake data.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Paste synthetic text: ...
+        2. Expected output: ...
+        3. Actual output: ...
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & OS
+      placeholder: e.g. Chrome 131 on macOS / Firefox on Linux

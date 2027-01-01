@@ -1,0 +1,24 @@
+name: New secret or PII detector
+description: Request support for a new API key format, credential, or regional PII pattern
+title: "[Detector]: "
+labels: ["enhancement", "good first issue"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Secret / PII type name
+      placeholder: e.g. Supabase Service Role Key, UK National Insurance Number
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Synthetic examples (NEVER paste real secrets!)
+      description: Provide 2–3 fake examples that follow the real format, plus any link to official format docs.
+    validations:
+      required: true
+  - type: textarea
+    id: false_positives
+    attributes:
+      label: Known false-positive risks (optional)
+      description: Are there common strings (UUIDs, dates, version numbers) that look similar?
